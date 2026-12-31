@@ -1,0 +1,14 @@
+Source: hifiberry-smb
+Section: net
+Priority: optional
+Maintainer: HiFiBerry <support@hifiberry.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: hifiberry-smb
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Finds file servers and lists their shares
+ Small command for the HiFiBerry configurator, in place of smbclient and
+ nmblookup. It prints JSON and supports SMB 2 and 3.

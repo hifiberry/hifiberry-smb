@@ -1,0 +1,8 @@
+/target
+/out
+/debian/.debhelper
+/debian/files
+/debian/hifiberry-smb/
+/debian/*.substvars
+/debian/*.debhelper*
+/debian/debhelper-build-stamp

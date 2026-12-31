@@ -1,0 +1,21 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/architecture.mk
+
+RUST_TYPE = $(DEB_HOST_GNU_CPU)-unknown-linux-gnu
+export CARGO_TARGET_DIR ?= $(CURDIR)/target/deb
+LINKER = CARGO_TARGET_$(shell echo $(RUST_TYPE) | tr a-z- A-Z_)_LINKER
+export $(LINKER) = $(DEB_HOST_GNU_TYPE)-gcc
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+
+override_dh_auto_build:
+	cargo build --release --locked --target $(RUST_TYPE)
+
+# The test suite runs before packaging, on the machine that builds.
+override_dh_auto_test:
+
+override_dh_auto_install:
+	install -Dm755 $(CARGO_TARGET_DIR)/$(RUST_TYPE)/release/hifiberry-smb debian/hifiberry-smb/usr/bin/hifiberry-smb

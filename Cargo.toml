@@ -1,0 +1,22 @@
+[package]
+name = "hifiberry-smb"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Finds file servers and lists their shares"
+repository = "https://github.com/hifiberry/hifiberry-smb"
+
+[dependencies]
+if-addrs = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The exact version: it handles logins, so an update is looked at first.
+smb2 = "=0.46.2"
+tokio = { version = "1", features = ["macros", "net", "rt", "time"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
+panic = "abort"
+strip = true
