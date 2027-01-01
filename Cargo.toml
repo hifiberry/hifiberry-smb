@@ -2,6 +2,7 @@
 name = "hifiberry-smb"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.90"
 license = "MIT"
 description = "Finds file servers and lists their shares"
 repository = "https://github.com/hifiberry/hifiberry-smb"

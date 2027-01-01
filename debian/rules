@@ -2,6 +2,13 @@
 include /usr/share/dpkg/architecture.mk
 
 RUST_TYPE = $(DEB_HOST_GNU_CPU)-unknown-linux-gnu
+# The oldest rustc that compiles the dependencies. Keep in sync with
+# rust-version in Cargo.toml.
+RUST_MIN_VERSION = 1.90
+
+export CARGO_HOME ?= $(CURDIR)/target/cargo-home
+export RUSTUP_HOME ?= $(CURDIR)/target/rustup-home
+export PATH := $(CARGO_HOME)/bin:$(PATH)
 export CARGO_TARGET_DIR ?= $(CURDIR)/target/deb
 LINKER = CARGO_TARGET_$(shell echo $(RUST_TYPE) | tr a-z- A-Z_)_LINKER
 export $(LINKER) = $(DEB_HOST_GNU_TYPE)-gcc
@@ -10,6 +17,19 @@ export $(LINKER) = $(DEB_HOST_GNU_TYPE)-gcc
 	dh $@
 
 override_dh_auto_clean:
+
+# Debian's own Rust is too old; a build without a newer one fetches it.
+override_dh_auto_configure:
+	set -e; \
+	found=$$(rustc --version 2>/dev/null | awk '{print $$2}'); \
+	if [ -n "$$found" ] && dpkg --compare-versions "$$found" ge $(RUST_MIN_VERSION); then \
+		echo "Using rustc $$found"; \
+	else \
+		echo "rustc $${found:-not found}, needs $(RUST_MIN_VERSION): installing it with rustup"; \
+		mkdir -p "$(CARGO_HOME)" "$(RUSTUP_HOME)"; \
+		curl --proto '=https' -sSf https://sh.rustup.rs -o "$(RUSTUP_HOME)/rustup-init.sh"; \
+		sh "$(RUSTUP_HOME)/rustup-init.sh" -y --profile minimal --no-modify-path; \
+	fi
 
 override_dh_auto_build:
 	cargo build --release --locked --target $(RUST_TYPE)
