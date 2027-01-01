@@ -1,3 +1,10 @@
+hifiberry-smb (0.1.1) trixie; urgency=medium
+
+  * The search finds Windows computers. They do not answer the question to
+    all hosts, only the one to their workgroup.
+
+ -- HiFiBerry <support@hifiberry.com>  Fri, 01 Jan 2027 11:10:00 +0100
+
 hifiberry-smb (0.1.0) trixie; urgency=medium
 
   * First package.

@@ -12,6 +12,7 @@ use tokio::time::{timeout_at, Instant};
 use crate::{mdns, netbios};
 
 const REACHABLE: Duration = Duration::from_secs(1);
+const MOST_GROUPS: usize = 8;
 
 #[derive(Debug, Default, Serialize, PartialEq)]
 pub struct Server {
@@ -37,13 +38,18 @@ fn local(ip: Ipv4Addr, net: &Ifv4Addr) -> bool {
     u32::from(ip) & mask == u32::from(net.ip) & mask
 }
 
-/// NetBIOS: everyone is asked for a sign of life, and who answers for its names.
+/// NetBIOS: everyone is asked for a sign of life, and who answers for its
+/// names. Windows only answers to the name of its workgroup, so those are
+/// asked for too: the usual one, and each that another server tells.
 async fn by_netbios(net: &Ifv4Addr, end: Instant) -> Option<Vec<(Ipv4Addr, Server)>> {
     let id = std::process::id() as u16;
     let socket = UdpSocket::bind((net.ip, 0)).await.ok()?;
     socket.set_broadcast(true).ok()?;
     let broadcast = net.broadcast?;
-    socket.send_to(&netbios::search(id), (broadcast, netbios::PORT)).await.ok()?;
+    let to = (broadcast, netbios::PORT);
+    let mut groups = vec![netbios::WORKGROUP.to_string()];
+    socket.send_to(&netbios::search(id), to).await.ok()?;
+    let _ = socket.send_to(&netbios::search_group(id, netbios::WORKGROUP), to).await;
     let again = Instant::now() + (end - Instant::now()) / 3;
     let mut repeated = false;
     let mut found: Vec<(Ipv4Addr, Server)> = Vec::new();
@@ -56,7 +62,10 @@ async fn by_netbios(net: &Ifv4Addr, end: Instant) -> Option<Vec<(Ipv4Addr, Serve
                 return Some(found);
             }
             repeated = true;
-            let _ = socket.send_to(&netbios::search(id), (broadcast, netbios::PORT)).await;
+            let _ = socket.send_to(&netbios::search(id), to).await;
+            for group in &groups {
+                let _ = socket.send_to(&netbios::search_group(id, group), to).await;
+            }
             continue;
         };
         let Ok((length, std::net::SocketAddr::V4(from))) = received else {
@@ -68,6 +77,11 @@ async fn by_netbios(net: &Ifv4Addr, end: Instant) -> Option<Vec<(Ipv4Addr, Serve
         }
         match netbios::read_status(&packet[..length]) {
             Some(host) if host.shares_files => {
+                let group = &host.workgroup;
+                if !group.is_empty() && !groups.contains(group) && groups.len() < MOST_GROUPS {
+                    let _ = socket.send_to(&netbios::search_group(id, group), to).await;
+                    groups.push(group.clone());
+                }
                 found.push((ip, Server { name: host.name, workgroup: host.workgroup }));
             }
             Some(_) => {}

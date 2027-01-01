@@ -12,25 +12,41 @@ pub struct Host {
     pub shares_files: bool,
 }
 
-/// Asks every host for a name that all of them answer to.
+/// The workgroup of Windows and Samba unless someone changes it.
+pub const WORKGROUP: &str = "WORKGROUP";
+
+/// Asks every host for a name that all of them should answer to. Windows
+/// does not, see [`search_group`].
 pub fn search(id: u16) -> Vec<u8> {
-    query(id, 0x0110, NAME)
+    query(id, 0x0110, NAME, &ANY)
+}
+
+/// Asks every host in a workgroup.
+pub fn search_group(id: u16, group: &str) -> Vec<u8> {
+    let mut name = [b' '; 16];
+    for (to, from) in name[..15].iter_mut().zip(group.bytes()) {
+        *to = from;
+    }
+    name[15] = 0;
+    query(id, 0x0110, NAME, &name)
 }
 
 /// Asks one host for all its names.
 pub fn status(id: u16) -> Vec<u8> {
-    query(id, 0, STATUS)
+    query(id, 0, STATUS, &ANY)
 }
 
-fn query(id: u16, flags: u16, kind: u16) -> Vec<u8> {
+/// "*" filled up with zeros
+const ANY: [u8; 16] = [b'*', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+fn query(id: u16, flags: u16, kind: u16, name: &[u8; 16]) -> Vec<u8> {
     let mut packet = Vec::with_capacity(50);
     for value in [id, flags, 1, 0, 0, 0] {
         packet.extend(value.to_be_bytes());
     }
-    // "*" filled up with zeros, each half byte as a letter from A.
+    // Each half byte as a letter from A.
     packet.push(32);
-    packet.extend(b"CK");
-    packet.extend([b'A'; 30]);
+    packet.extend(name.iter().flat_map(|b| [b'A' + (b >> 4), b'A' + (b & 15)]));
     packet.push(0);
     packet.extend(kind.to_be_bytes());
     packet.extend(1u16.to_be_bytes());
@@ -115,7 +131,16 @@ mod tests {
         let p = search(0x1234);
         assert_eq!(p.len(), 50);
         assert_eq!(&p[..15], b"\x12\x34\x01\x10\0\x01\0\0\0\0\0\0\x20CK");
+        assert_eq!(&p[15..45], [b'A'; 30]);
         assert_eq!(&p[45..], b"\0\0\x20\0\x01");
+    }
+
+    #[test]
+    fn asks_for_a_workgroup() {
+        let p = search_group(0x1234, "WORKGROUP");
+        assert_eq!(p.len(), 50);
+        assert_eq!(&p[13..45], b"FHEPFCELEHFCEPFFFACACACACACACAAA");
+        assert_eq!(search_group(1, "A name that is far too long").len(), 50);
     }
 
     #[test]
